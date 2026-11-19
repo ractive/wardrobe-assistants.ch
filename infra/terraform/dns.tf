@@ -62,6 +62,25 @@ resource "bunnynet_dns_record" "admin_cname" {
   }
 }
 
+// Resend Forge activation: mail.wardrobe-assistants.ch is the Forge
+// Return-Path subdomain and must CNAME to Resend's Forge host. The value comes
+// from the Resend dashboard (Domains > wardrobe-assistants.ch > Configuration >
+// Activate Resend Forge) — don't change it here without changing it there.
+// Nothing else may live at `mail` (CNAME exclusivity). The legacy send.* and
+// DKIM records below stay: Resend's Forge docs say not to remove them.
+// https://resend.com/docs/forge
+resource "bunnynet_dns_record" "mail_cname" {
+  zone  = bunnynet_dns_zone.wardrobe_assistants_ch.id
+  type  = "CNAME"
+  name  = "mail"
+  value = "send.forge.rmta.net"
+  ttl   = 0
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 // iter-20: DMARC now has an rua= reporting address (forwarded via ImprovMX).
 // ignore_changes removed so tofu can drive the value. Next progression:
 // tighten to p=quarantine; pct=25 once reports are clean, then p=reject.
