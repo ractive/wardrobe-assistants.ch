@@ -19,7 +19,7 @@ The shared layers are:
 
 Cross-feature isolation is enforced by Biome (`biome.json`'s `noRestrictedImports` overrides). Shared code may not import from `features/`; each feature is forbidden from importing other features. Add a per-feature override block when introducing a new feature.
 
-Permissions live in `apps/admin/src/lib/permissions.ts` (catalog + `userHasPermission` / `assertPermission` / `withPermission` helpers). Server-side gating: `<HasPermission>`. Client-side gating: `useHasPermission`. Roles are read from `user_profile` at permission-check time via `roleForUserId(userId)` in `lib/auth.ts` — `withPermission` does the lookup automatically. Putting the role on the session through Better Auth `additionalFields` has no effect; read it through `roleForUserId`.
+Permissions live in `apps/admin/src/lib/permissions.ts` (catalog + `userHasPermission` / `assertPermission` / `withPermission` helpers). Server-side gating: `<HasPermission>`. Client-side gating: `useHasPermission`. Roles are read from `user_profile` at permission-check time via `roleForUserId(userId)` in `lib/auth.ts` — `withPermission` does the lookup automatically. Don't put the role on the session through Better Auth `additionalFields`: the auth user/session tables have no role column, so it was a no-op (`kb/iterations/done/iteration-15c-smoke-harness.md`); read it through `roleForUserId`.
 
 # bunny.net services
 If you manage bunny.net services, use the "hoppy" CLI tool (hoppy --help) to discover and debug things.
