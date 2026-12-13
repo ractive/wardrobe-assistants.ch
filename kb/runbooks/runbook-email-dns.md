@@ -45,12 +45,12 @@ DKIM and the legacy `send.*` records are dashboard-managed (`lifecycle.ignore_ch
 
 ### Scaleway Transactional Email (tofu-managed, `infra/terraform/dns.tf`)
 
-TEM domain `wardrobe-assistants.ch`, id `eaa54b95-9aae-477a-9c88-a96de2832ed8`, project `d788b63e-c945-4695-be13-4b7e7e93eed4`, region `fr-par`. The values are the ones `scw tem domain get eaa54b95-9aae-477a-9c88-a96de2832ed8` showed on 2026-12-13.
+TEM domain `wardrobe-assistants.ch`, id `7b85901c-4be7-422b-9a20-ca0a4eb98b04`, in its own project `b0a636d7-5c75-4354-9ce2-e64720213543` (named `wardrobe-assistants.ch`), region `fr-par`. The values are the ones `scw tem domain get 7b85901c-4be7-422b-9a20-ca0a4eb98b04` showed on 2026-12-13. (The domain was first created in the shared project `d788b63e-…` as `eaa54b95-…`; it was revoked there when it moved, and its DKIM record removed.)
 
 | Type | Name | Purpose |
 |------|------|---------|
 | TXT | `wardrobe-assistants.ch` | `include:_spf.tem.scaleway.com` in the apex SPF above (`apex_spf_txt`) |
-| TXT | `d788b63e-c945-4695-be13-4b7e7e93eed4._domainkey` | Scaleway DKIM key (`scaleway_dkim`); the selector is the project id |
+| TXT | `b0a636d7-5c75-4354-9ce2-e64720213543._domainkey` | Scaleway DKIM key (`scaleway_tem_dkim`); the selector is the project id |
 
 Scaleway also suggests an apex MX to `blackhole.tem.scaleway.com` for domains without one. Not added: the apex MX belongs to ImprovMX, and the domain verifies without it. Scaleway's DMARC suggestion (`p=none`) is what the existing `_dmarc` record already says.
 
@@ -77,7 +77,7 @@ dig TXT wardrobe-assistants.ch +short
 # (Multiple SPF records = automatic spam — check carefully)
 
 # Scaleway DKIM
-dig TXT d788b63e-c945-4695-be13-4b7e7e93eed4._domainkey.wardrobe-assistants.ch +short
+dig TXT b0a636d7-5c75-4354-9ce2-e64720213543._domainkey.wardrobe-assistants.ch +short
 # Should return the v=DKIM1 key from dns.tf, split into two quoted strings
 # (one TXT string holds at most 255 characters); joined without the `" "`
 # between them, it must equal the dns.tf value
@@ -98,17 +98,17 @@ dig TXT _dmarc.wardrobe-assistants.ch +short
 Then:
 1. Log in to the ImprovMX dashboard — both MX and SPF should show a green checkmark.
 2. Send a test mail to `info@wardrobe-assistants.ch` and confirm it arrives at the configured destination mailbox.
-3. `scw tem domain check eaa54b95-9aae-477a-9c88-a96de2832ed8`, then `scw tem domain get eaa54b95-9aae-477a-9c88-a96de2832ed8`: `status` must be `checked` (Scaleway may take a few minutes to re-check).
+3. `scw tem domain check 7b85901c-4be7-422b-9a20-ca0a4eb98b04`, then `scw tem domain get 7b85901c-4be7-422b-9a20-ca0a4eb98b04`: `status` must be `checked` (Scaleway may take a few minutes to re-check).
 4. After switching back to Resend: the `Return-Path` header of a mail Resend sent must end in `@mail.wardrobe-assistants.ch` (Forge), which `dig` alone cannot show.
 
 ## Mail provider (Scaleway Transactional Email or Resend)
 
 The admin app picks its mail service by `MAIL_PROVIDER` (ADR-027 in [[admin-architecture/decision-log]]): `scaleway` sends through Scaleway TEM with `SCALEWAY_TEM_SECRET_KEY` and `SCALEWAY_TEM_PROJECT_ID`; unset, empty or `resend` sends through Resend with `RESEND_API_KEY`. Production refuses to boot without the chosen service's values. Production runs with `scaleway` since 2026-12-13.
 
-What exists at Scaleway (organization and project `d788b63e-c945-4695-be13-4b7e7e93eed4`, region `fr-par`):
+What exists at Scaleway (organization `d788b63e-c945-4695-be13-4b7e7e93eed4`, region `fr-par`). One project per mail domain (ADR-027): this domain has the project `wardrobe-assistants.ch`, id `b0a636d7-5c75-4354-9ce2-e64720213543`, with the no-commitment TEM offer `essential`; no other TEM domain lives in it.
 
-- TEM domain `wardrobe-assistants.ch`, id `eaa54b95-9aae-477a-9c88-a96de2832ed8`, status `checked` since 2026-12-13.
-- IAM application `wardrobe-assistants.ch` (`4412b1c9-a91a-488e-83c9-b40bed216c50`) with one policy, `wardrobe-assistants.ch transactional e-mail`: `TransactionalEmailEmailApiCreate` on the project, nothing else. Its API key (`scw iam api-key list bearer-id=4412b1c9-a91a-488e-83c9-b40bed216c50`) expires 2027-12-13; renew it before then. The secret key is the container's `SCALEWAY_TEM_SECRET_KEY`. The policy's scope is the whole project, so the key could also send for the project's other TEM domains.
+- TEM domain `wardrobe-assistants.ch`, id `7b85901c-4be7-422b-9a20-ca0a4eb98b04`, status `checked` since 2026-12-13.
+- IAM application `wardrobe-assistants.ch` (`4412b1c9-a91a-488e-83c9-b40bed216c50`) with one policy, `wardrobe-assistants.ch transactional e-mail` (`015409e6-66fc-44c2-a56a-56dd03e782f2`): one rule, `TransactionalEmailEmailApiCreate` on the project `b0a636d7-…` only, nothing else. So the key can send as wardrobe-assistants.ch and no other domain: sending in another project is refused with `permissions_denied` (checked 2026-12-13). Its API key (`scw iam api-key list bearer-id=4412b1c9-a91a-488e-83c9-b40bed216c50`) expires 2027-12-13; renew it before then. The secret key is the container's `SCALEWAY_TEM_SECRET_KEY`.
 
 Switch production (the container `wardrobe-assistants-admin`, app `h4vme6Uhod4W3Yu`, container `h4vme6Uhod4W3Yu-63yu`):
 
@@ -116,7 +116,7 @@ Switch production (the container `wardrobe-assistants-admin`, app `h4vme6Uhod4W3
 APP=h4vme6Uhod4W3Yu; C=h4vme6Uhod4W3Yu-63yu
 read -rs VAL   # paste the secret key, then Enter
 hoppy container template env --app-id "$APP" --container-id "$C" --add "SCALEWAY_TEM_SECRET_KEY=$VAL" >/dev/null; unset VAL
-hoppy container template env --app-id "$APP" --container-id "$C" --add SCALEWAY_TEM_PROJECT_ID=d788b63e-c945-4695-be13-4b7e7e93eed4
+hoppy container template env --app-id "$APP" --container-id "$C" --add SCALEWAY_TEM_PROJECT_ID=b0a636d7-5c75-4354-9ce2-e64720213543
 hoppy container template env --app-id "$APP" --container-id "$C" --list
 # both names listed? only then:
 hoppy container template env --app-id "$APP" --container-id "$C" --add MAIL_PROVIDER=scaleway
@@ -125,9 +125,11 @@ hoppy container template env --app-id "$APP" --container-id "$C" --list
 
 The first `--list` comes before the switch: with a value missing, the switch would roll a container that refuses to boot, while without the switch the app keeps sending through Resend. Leave `RESEND_API_KEY` where it is: it is the way back (`--remove MAIL_PROVIDER`, or `--update MAIL_PROVIDER=resend`).
 
-Check: the admin answers (`npm run smoke:public`), then trigger a mail (a password reset for your own account). `scw tem email list project-id=d788b63e-c945-4695-be13-4b7e7e93eed4 mail-rcpt=<your address>` shows it as `sent`. A refused mail leaves `[email] Scaleway send failed { status, type, to }` in the container log, with Scaleway's error type (`permissions_denied`, `invalid_arguments`, `quotas_exceeded`, …) and a masked address.
+Check: the admin answers (`npm run smoke:public`), then trigger a mail (a password reset for your own account). `scw tem email list project-id=b0a636d7-5c75-4354-9ce2-e64720213543 mail-rcpt=<your address>` shows it as `sent`. A refused mail leaves `[email] Scaleway send failed { status, type, to }` in the container log, with Scaleway's error type (`permissions_denied`, `invalid_arguments`, `quotas_exceeded`, …) and a masked address.
 
-Rotate the key: `scw iam api-key create application-id=4412b1c9-a91a-488e-83c9-b40bed216c50 expires-at=<date> description=…`, set the new secret with `--update SCALEWAY_TEM_SECRET_KEY=…` as above, check a mail goes out, then `scw iam api-key delete <old access key>`.
+Moving the domain to another Scaleway project (done once, 2026-12-13, from the shared project): a domain exists in one project only, so it is revoked in the old project before it is created in the new one, and the new domain gets a new DKIM key under the new project id. Switch production to Resend first (`--remove MAIL_PROVIDER`) so no mail fails in between; then `scw account project create`, `scw tem offer-subscriptions update project-id=<new> name=essential` (a new project has no TEM offer), `scw tem domain revoke`, `scw tem domain create project-id=<new>`, the new DKIM record through `dns.tf` and apply, wait for `checked`, re-scope the policy rule with `scw iam rule update`, `--update SCALEWAY_TEM_PROJECT_ID=<new>`, and switch back. Production was on Resend for about 12 minutes that day. The apex SPF stays as it is.
+
+Rotate the key: `scw iam api-key create application-id=4412b1c9-a91a-488e-83c9-b40bed216c50 default-project-id=b0a636d7-5c75-4354-9ce2-e64720213543 expires-at=<date> description=…`, set the new secret with `--update SCALEWAY_TEM_SECRET_KEY=…` as above, check a mail goes out, then `scw iam api-key delete <old access key>`.
 
 ## Production EMAIL_FROM
 
