@@ -15,10 +15,10 @@ Three email systems coexist on the same domain by design:
 | System | Scope | Purpose |
 |--------|-------|---------|
 | ImprovMX | Apex (`wardrobe-assistants.ch`) | Inbound mail — forwards `info@wardrobe-assistants.ch` to the configured destination mailbox |
-| Resend | `send.*` subdomain | Outbound transactional mail when the admin app runs without `MAIL_PROVIDER=scaleway` — it sends via `send.wardrobe-assistants.ch` as the MAIL FROM envelope |
+| Resend (Forge) | `mail.*` subdomain (CNAME to Resend's Forge host); legacy `send.*` records kept | Outbound transactional mail when the admin app runs without `MAIL_PROVIDER=scaleway` — its Return-Path (MAIL FROM) is `mail.wardrobe-assistants.ch` |
 | Scaleway Transactional Email | Apex SPF include + its own DKIM selector | Outbound transactional mail when the admin app runs with `MAIL_PROVIDER=scaleway`; its MAIL FROM envelope is the apex itself |
 
-Apex MX belongs entirely to ImprovMX. Resend uses `send.wardrobe-assistants.ch` (not the apex) for its envelope, so it needs nothing at the apex. Scaleway's envelope is the apex, so its include sits in the one apex SPF record beside ImprovMX's. Resend's records stay in place while the app sends through Scaleway: they are the way back.
+Apex MX belongs entirely to ImprovMX. Resend (Forge) uses `mail.wardrobe-assistants.ch` (not the apex) for its envelope; that name CNAMEs to `send.forge.rmta.net`, which carries the SPF and the bounce MX, so Resend needs nothing at the apex. Scaleway's envelope is the apex, so its include sits in the one apex SPF record beside ImprovMX's. Resend's records stay in place while the app sends through Scaleway: they are the way back.
 
 ## DNS records
 
@@ -37,8 +37,9 @@ Apex MX belongs entirely to ImprovMX. Resend uses `send.wardrobe-assistants.ch` 
 | Type | Name | Purpose |
 |------|------|---------|
 | TXT | `resend._domainkey` | Resend DKIM — managed via Resend dashboard |
-| TXT | `send` | `v=spf1 include:amazonses.com ~all` — Resend SPF for `send.*` |
-| MX | `send` | Resend bounce handling via Amazon SES |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` — legacy Resend SPF for `send.*`, kept as Resend's Forge docs ask |
+| MX | `send` | legacy Resend bounce handling via Amazon SES, kept likewise |
+| CNAME | `mail` | `send.forge.rmta.net` — the live Resend Forge Return-Path (tofu-managed `mail_cname`, value from the Resend dashboard) |
 
 ### Scaleway Transactional Email (tofu-managed, `infra/terraform/dns.tf`)
 
