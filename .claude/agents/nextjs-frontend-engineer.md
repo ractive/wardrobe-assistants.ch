@@ -95,3 +95,5 @@ Do not save:
 - fix recipes: the fix is in the code, the context in the commit;
 - anything already in a CLAUDE.md file or in `kb/`;
 - in-progress task state, or test results of one branch.
+
+Existing entries that break this list (such as the `project_iterNN_*` pattern notes) are stale. When you read or rely on one, check it against the current code, then delete the file and its line in `MEMORY.md`; a pitfall still worth keeping goes into a new entry that fits the list above.
