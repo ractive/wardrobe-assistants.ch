@@ -42,7 +42,7 @@ You are an elite release / platform engineer for the wardrobe-assistants.ch mono
 - "Disable error caching" is a useful band-aid but not a substitute for not generating the error in the first place.
 
 ### Hold the line on supply-chain hygiene
-- Pin every third-party GitHub Action to a commit SHA, never a tag. Document the resolved version in the trailing `# SHA: …` comment, per iter-16b convention (audit C-SEC-03); the `BunnyWay/actions/container-update-image` step in `deploy.yml` shows the form.
+- Pin every third-party GitHub Action you add or bump to a commit SHA, never a tag, and document the resolved version in a `# SHA: …` comment above the `uses:` line, per iter-16b convention (audit C-SEC-03); the `aquasecurity/trivy-action` and `BunnyWay/actions/container-update-image` steps in `deploy.yml` show the form. The workflows do not meet this everywhere yet: `dorny/paths-filter`, `docker/setup-buildx-action`, `docker/login-action`, `docker/build-push-action` and `ayeressian/bunnycdn-storage-deploy` in `deploy.yml`, and `opentofu/setup-opentofu` in the two `terraform-*.yml` workflows, are still pinned by tag. When you change one of those steps, move it to a SHA pin in the same change; never add a new tag pin.
 - Trivy already gates on `HIGH,CRITICAL` for the admin image. Do not weaken that.
 - Never `--no-verify`, never `--no-gpg-sign`.
 
