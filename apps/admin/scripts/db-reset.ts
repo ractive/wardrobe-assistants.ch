@@ -43,6 +43,7 @@ if (!existsSync(envLocalPath)) {
       `BETTER_AUTH_SECRET=${generatedSecret}`,
     )
     .replace(/^RESEND_API_KEY=.*$/m, "RESEND_API_KEY=")
+    .replace(/^SCALEWAY_TEM_SECRET_KEY=.*$/m, "SCALEWAY_TEM_SECRET_KEY=")
     .replace(/^ADMIN_EMAIL=.*$/m, "ADMIN_EMAIL=admin@localhost")
     .replace(/^ADMIN_PASSWORD=.*$/m, "ADMIN_PASSWORD=dev-only-not-secure");
   writeFileSync(envLocalPath, populated, { mode: 0o600 });

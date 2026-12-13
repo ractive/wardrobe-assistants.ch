@@ -135,6 +135,8 @@ export async function sendEmail(input: SendEmailInput): Promise<void> {
 }
 ```
 
+The sketch shows the pattern, not today's file: the real `lib/email.ts` picks the service by `MAIL_PROVIDER` (Resend, or Scaleway Transactional Email through plain `fetch`; ADR-027) and logs a refusal without the provider's message.
+
 **Conventions:**
 1. **Lazy provider construction** — never `new Resend(...)` at module load. Inside the function only.
 2. **Dev fallback inside the function** — branch on `env.nodeEnv === "development"` for console transport.
@@ -173,7 +175,7 @@ it("sends an invite", async () => {
 })
 ```
 
-For **integration tests** that exercise our wrapper end-to-end, mock the SDK (`vi.mock("resend")`) one level deeper so our wrapper code runs against a fake Resend.
+For **integration tests** that exercise our wrapper end-to-end, mock the SDK (`vi.mock("resend")`) one level deeper so our wrapper code runs against a fake Resend, and stub `fetch` for Scaleway (see `lib/email.test.ts`).
 
 ### What lives in `lib/` (vs in a feature)
 

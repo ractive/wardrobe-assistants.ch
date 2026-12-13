@@ -413,7 +413,7 @@ This is the project's primary DR primitive — no external `.dump` script needed
 
 ## Recreating the admin container app
 
-For a total loss (app deleted, account lost). The app is not in OpenTofu, so `tofu apply` won't recreate it. Prerequisite: every env value from the list in `infra/terraform/containers.tf` is in the owner's password manager. Bunny holds the only other copy, so without the password manager you have to rotate everything (new `BETTER_AUTH_SECRET` logs everyone out; new VAPID keys break every push subscription; a new `DATABASE_AUTH_TOKEN` comes from `hoppy db token mint`; a new `RESEND_API_KEY` from the Resend dashboard).
+For a total loss (app deleted, account lost). The app is not in OpenTofu, so `tofu apply` won't recreate it. Prerequisite: every env value from the list in `infra/terraform/containers.tf` is in the owner's password manager. Bunny holds the only other copy, so without the password manager you have to rotate everything (new `BETTER_AUTH_SECRET` logs everyone out; new VAPID keys break every push subscription; a new `DATABASE_AUTH_TOKEN` comes from `hoppy db token mint`; a new `RESEND_API_KEY` from the Resend dashboard; a new `SCALEWAY_TEM_SECRET_KEY` from `scw iam api-key create application-id=<the wardrobe-assistants.ch IAM application>`, see [[runbooks/runbook-email-dns]]).
 
 Live shape on 2026-10-31: runtime `shared`, autoscaling min 1 / max 1, region `DE` only (required + allowed, max 1), one container `wardrobe-assistants-admin` from registry `5602`, image `ractive/wardrobe-assistants-admin:<git-sha>`, one CDN endpoint `admin-cdn` on container port 3000 attached to pull zone `5798594`.
 
