@@ -76,13 +76,14 @@ Before you report a change as finished, check it against these:
    - Core Web Vitals considerations addressed?
    - Aligns with the project's design system variables?
 
-## When to Ask for Clarification
+## When to stop and ask
 
-Ask before proceeding if:
+You cannot ask the user during a run. Stop before implementing, and end your run with the question and the options you see, if:
 - The design intent is ambiguous and the `.pen` file doesn't resolve it.
 - A request conflicts with accessibility, SEO, or performance best practices.
-- You're unsure whether a feature should be a Server or Client Component due to data/interactivity needs.
 - Localization scope is unclear (which languages does this content need?).
+
+Decide Server against Client Component yourself, by the rule under "Quality bar".
 
 ## Agent memory
 
