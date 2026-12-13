@@ -34,8 +34,10 @@ jobs:
       # Admin build needs env vars to satisfy lib/env.ts at build time.
       # Values are shape-valid placeholders only (NODE_ENV=production during
       # `next build` triggers iter-13's prod tripwires: remote-shape DATABASE_URL,
-      # 64-hex BETTER_AUTH_SECRET, RESEND_API_KEY present). Runtime uses
-      # container env — these never reach a request.
+      # 64-hex BETTER_AUTH_SECRET, RESEND_API_KEY present: MAIL_PROVIDER is
+      # unset here, so the build checks Resend's key). Runtime uses container
+      # env, where MAIL_PROVIDER=scaleway picks Scaleway (ADR-027) — these
+      # never reach a request.
       - name: Build admin standalone
         env:
           DATABASE_URL: libsql://ci-placeholder.invalid

@@ -24,6 +24,8 @@ COPY . .
 # auto-set to "production" by `next build`, which then requires
 # - DATABASE_URL on a remote libsql:// scheme (not file:)
 # - BETTER_AUTH_SECRET as 64 hex chars (32 bytes)
+# - the chosen mail service's key: MAIL_PROVIDER is unset here, so Resend's
+#   (ADR-027); the runtime container picks its own provider
 # These are placeholders only; runtime container env replaces them.
 #
 # Exception: NEXT_PUBLIC_VAPID_PUBLIC_KEY (iter-23 web push) is inlined into

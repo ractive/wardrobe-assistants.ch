@@ -37,7 +37,7 @@ apps/admin/src/
     auth.ts                           # Better Auth config + getCurrentUserRole helper
     auth-client.ts                    # Better Auth client SDK
     db.ts                             # Drizzle client
-    email.ts                          # Resend wrapper (consolidates iter-13's mail.ts)
+    email.ts                          # mail wrapper: Resend or Scaleway TEM by MAIL_PROVIDER (ADR-027)
     env.ts                            # Zod-validated env loader (iter-13)
     permissions.ts                    # PERMISSIONS catalog + ROLE_PERMISSIONS map + helpers
     utils.ts                          # cn() helper for shadcn — comes via `npx shadcn init`

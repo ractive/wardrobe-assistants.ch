@@ -4,8 +4,9 @@
 // run is verified.
 //
 // Reads ADMIN_EMAIL + ADMIN_PASSWORD from env; everything else (DATABASE_URL,
-// DATABASE_AUTH_TOKEN, BETTER_AUTH_SECRET, BETTER_AUTH_URL, EMAIL_FROM,
-// RESEND_API_KEY) must also be set so the env validator doesn't trip.
+// DATABASE_AUTH_TOKEN, BETTER_AUTH_SECRET, BETTER_AUTH_URL, EMAIL_FROM, and
+// the MAIL_PROVIDER's key(s): RESEND_API_KEY, or SCALEWAY_TEM_SECRET_KEY +
+// SCALEWAY_TEM_PROJECT_ID) must also be set so the env validator doesn't trip.
 //
 // iter-16b production guardrails (audit C-SEC-05):
 //   - Refuse if NODE_ENV === "production".

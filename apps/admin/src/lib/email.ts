@@ -32,18 +32,124 @@ function stripCrLf(value: string): string {
 const LIST_UNSUBSCRIBE_HEADER =
   "<mailto:info@wardrobe-assistants.ch?subject=unsubscribe>";
 
+/**
+ * The first setting the chosen mail service (ADR-027, `MAIL_PROVIDER`) lacks,
+ * or undefined when it has all it needs. There is no falling back to the other
+ * service: without the chosen one's values, development logs the mail and
+ * every other environment throws (production never boots that way, see env.ts).
+ */
+function missingMailSetting(): string | undefined {
+  if (env.mailProvider === "scaleway") {
+    if (env.scalewayTemSecretKey === undefined)
+      return "SCALEWAY_TEM_SECRET_KEY";
+    if (env.scalewayTemProjectId === undefined)
+      return "SCALEWAY_TEM_PROJECT_ID";
+    return undefined;
+  }
+  return env.resendApiKey === undefined ? "RESEND_API_KEY" : undefined;
+}
+
+const SCALEWAY_TIMEOUT_MS = 15_000;
+
+// Scaleway Transactional Email exists only in the region fr-par.
+const SCALEWAY_TEM_URL =
+  "https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/emails";
+
+/** `Name <address>` or a bare address, split as Scaleway wants the sender. */
+export function splitSender(from: string): { email: string; name?: string } {
+  const named = /^\s*"?([^"<]*?)"?\s*<([^<>\s]+)>\s*$/.exec(from);
+  if (!named) return { email: from.trim() };
+  const [, name = "", email = ""] = named;
+  return name ? { email, name } : { email };
+}
+
+// Scaleway's error `type` (`invalid_arguments`, `permissions_denied`,
+// `quotas_exceeded`, …) is one lower-case word, safe for a log line once
+// checked. Its `message` is never logged: it may name the recipient.
+const ERROR_TYPE = /^[a-z][a-z0-9_]{0,63}$/;
+
+type OutgoingMail = {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+};
+
+/**
+ * Hands one mail to Scaleway Transactional Email with plain `fetch` (no SDK
+ * for one request). Throws a generic error when Scaleway refuses it or cannot
+ * be reached; the log line carries the status and Scaleway's error type, never
+ * its message or the full address.
+ */
+async function sendViaScaleway(mail: OutgoingMail): Promise<void> {
+  const secretKey = env.scalewayTemSecretKey;
+  const projectId = env.scalewayTemProjectId;
+  if (secretKey === undefined || projectId === undefined) {
+    throw new Error("Scaleway Transactional Email is not configured");
+  }
+  let response: Response;
+  try {
+    response = await fetch(SCALEWAY_TEM_URL, {
+      method: "POST",
+      // A stalled Scaleway must not hold a password reset or an offer action
+      // for undici's 300 s default: give up and report the generic error.
+      signal: AbortSignal.timeout(SCALEWAY_TIMEOUT_MS),
+      headers: {
+        "X-Auth-Token": secretKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: splitSender(env.emailFrom),
+        to: [{ email: mail.to }],
+        subject: mail.subject,
+        text: mail.text,
+        ...(mail.html !== undefined ? { html: mail.html } : {}),
+        project_id: projectId,
+        additional_headers: [
+          { key: "List-Unsubscribe", value: LIST_UNSUBSCRIBE_HEADER },
+        ],
+      }),
+    });
+  } catch (err) {
+    console.error("[email] Scaleway send threw", {
+      name: err instanceof Error ? err.name : typeof err,
+      to: maskEmail(mail.to),
+    });
+    throw new Error("Email could not be sent.");
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => undefined)) as
+      | { type?: unknown }
+      | undefined;
+    const type =
+      typeof body?.type === "string" && ERROR_TYPE.test(body.type)
+        ? body.type
+        : undefined;
+    console.error("[email] Scaleway send failed", {
+      status: response.status,
+      ...(type !== undefined ? { type } : {}),
+      to: maskEmail(mail.to),
+    });
+    throw new Error("Email could not be sent.");
+  }
+  // Release the connection; the accepted mail's id is not needed.
+  await response.body?.cancel();
+}
+
 export async function sendEmail(input: SendEmailInput): Promise<void> {
   const { to, text, html } = input;
   // Defense-in-depth: strip CR/LF from caller-supplied subject so single-shot
   // callers get the same header-injection guard that sendTemplated applies.
   const subject = stripCrLf(input.subject);
 
-  if (env.resendApiKey === undefined && env.nodeEnv === "development") {
+  const missing = missingMailSetting();
+  if (missing !== undefined && env.nodeEnv === "development") {
     // Dev fallback: print the email so template work doesn't require a real
-    // Resend key. Setting RESEND_API_KEY in dev opts back into real sends.
+    // mail key. Setting the chosen service's key(s) in dev opts back into
+    // real sends.
     console.log(
       [
-        "--- dev email (RESEND_API_KEY unset) ---",
+        `--- dev email (${missing} unset) ---`,
         `to:      ${maskEmail(to)}`,
         `subject: ${subject}`,
         "",
@@ -54,10 +160,20 @@ export async function sendEmail(input: SendEmailInput): Promise<void> {
     return;
   }
 
-  // The env tripwire requires RESEND_API_KEY in production, so a non-undefined
-  // value is guaranteed by the time we get here outside the dev fallback.
-  if (env.resendApiKey === undefined) {
-    throw new Error("RESEND_API_KEY is required to send email");
+  // The env tripwire requires the chosen service's settings in production, so
+  // they are present by the time we get here outside the dev fallback.
+  if (missing !== undefined) {
+    throw new Error(`${missing} is required to send email`);
+  }
+
+  if (env.mailProvider === "scaleway") {
+    await sendViaScaleway({
+      to,
+      subject,
+      text,
+      ...(html !== undefined ? { html } : {}),
+    });
+    return;
   }
 
   const resend = new Resend(env.resendApiKey);
@@ -109,14 +225,16 @@ export async function sendTemplated<K extends TemplateKey>(
 }
 
 /**
- * Renders a named template once per recipient and sends via Resend's batch
- * API (up to 100 per HTTP call). Chunks larger lists sequentially.
+ * Renders a named template once per recipient and sends it through the
+ * chosen mail service. Resend: its batch API (up to 100 per HTTP call),
+ * larger lists chunked sequentially; per-chunk errors count all recipients in
+ * that chunk as failed. Scaleway has no batch endpoint: one request per
+ * recipient, sequentially, each failure counted on its own.
  *
- * Returns aggregate `{ sent, failed }`. Per-chunk errors count all recipients
- * in that chunk as failed; the error is logged but does not throw.
+ * Returns aggregate `{ sent, failed }`. Errors are logged but do not throw.
  *
- * In dev (no RESEND_API_KEY), prints a summary to the console instead of
- * hitting Resend.
+ * In dev (without the chosen service's key), prints a summary to the console
+ * instead of sending.
  */
 export async function sendTemplatedBatch<K extends TemplateKey>(
   key: K,
@@ -126,11 +244,12 @@ export async function sendTemplatedBatch<K extends TemplateKey>(
 
   const entry = templates[key];
 
-  // Dev fallback: console-log a summary, don't hit Resend.
-  if (env.resendApiKey === undefined && env.nodeEnv === "development") {
+  // Dev fallback: console-log a summary, don't send.
+  const missing = missingMailSetting();
+  if (missing !== undefined && env.nodeEnv === "development") {
     console.log(
       [
-        "--- dev batch email (RESEND_API_KEY unset) ---",
+        `--- dev batch email (${missing} unset) ---`,
         `template: ${key}`,
         `recipients: ${recipients.map((r) => maskEmail(r.to)).join(", ")}`,
         "--- end dev batch email ---",
@@ -139,11 +258,9 @@ export async function sendTemplatedBatch<K extends TemplateKey>(
     return { sent: recipients.length, failed: 0 };
   }
 
-  if (env.resendApiKey === undefined) {
-    throw new Error("RESEND_API_KEY is required to send email");
+  if (missing !== undefined) {
+    throw new Error(`${missing} is required to send email`);
   }
-
-  const resend = new Resend(env.resendApiKey);
 
   // Render each recipient's email (params may differ per recipient).
   const rendered = await Promise.all(
@@ -161,10 +278,26 @@ export async function sendTemplatedBatch<K extends TemplateKey>(
     }),
   );
 
-  // Chunk into batches of 100 (Resend API limit) and send sequentially.
-  const CHUNK_SIZE = 100;
   let sent = 0;
   let failed = 0;
+
+  if (env.mailProvider === "scaleway") {
+    for (const r of rendered) {
+      try {
+        await sendViaScaleway(r);
+        sent += 1;
+      } catch {
+        // sendViaScaleway has logged the status and error type already.
+        failed += 1;
+      }
+    }
+    return { sent, failed };
+  }
+
+  const resend = new Resend(env.resendApiKey);
+
+  // Chunk into batches of 100 (Resend API limit) and send sequentially.
+  const CHUNK_SIZE = 100;
 
   for (let i = 0; i < rendered.length; i += CHUNK_SIZE) {
     const chunk = rendered.slice(i, i + CHUNK_SIZE);

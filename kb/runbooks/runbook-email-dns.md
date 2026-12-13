@@ -89,6 +89,34 @@ Then:
 2. Send a test mail to `info@wardrobe-assistants.ch` and confirm it arrives at the configured destination mailbox.
 3. `scw tem domain check eaa54b95-9aae-477a-9c88-a96de2832ed8`, then `scw tem domain get eaa54b95-9aae-477a-9c88-a96de2832ed8`: `status` must be `checked` (Scaleway may take a few minutes to re-check).
 
+## Mail provider (Scaleway Transactional Email or Resend)
+
+The admin app picks its mail service by `MAIL_PROVIDER` (ADR-027 in [[admin-architecture/decision-log]]): `scaleway` sends through Scaleway TEM with `SCALEWAY_TEM_SECRET_KEY` and `SCALEWAY_TEM_PROJECT_ID`; unset, empty or `resend` sends through Resend with `RESEND_API_KEY`. Production refuses to boot without the chosen service's values. Production runs with `scaleway` since 2026-12-13.
+
+What exists at Scaleway (organization and project `d788b63e-c945-4695-be13-4b7e7e93eed4`, region `fr-par`):
+
+- TEM domain `wardrobe-assistants.ch`, id `eaa54b95-9aae-477a-9c88-a96de2832ed8`, status `checked` since 2026-12-13.
+- IAM application `wardrobe-assistants.ch` (`4412b1c9-a91a-488e-83c9-b40bed216c50`) with one policy, `wardrobe-assistants.ch transactional e-mail`: `TransactionalEmailEmailApiCreate` on the project, nothing else. Its API key (`scw iam api-key list bearer-id=4412b1c9-a91a-488e-83c9-b40bed216c50`) expires 2027-12-13; renew it before then. The secret key is the container's `SCALEWAY_TEM_SECRET_KEY`. The policy's scope is the whole project, so the key could also send for the project's other TEM domains.
+
+Switch production (the container `wardrobe-assistants-admin`, app `h4vme6Uhod4W3Yu`, container `h4vme6Uhod4W3Yu-63yu`):
+
+```bash
+APP=h4vme6Uhod4W3Yu; C=h4vme6Uhod4W3Yu-63yu
+read -rs VAL   # paste the secret key, then Enter
+hoppy container template env --app-id "$APP" --container-id "$C" --add "SCALEWAY_TEM_SECRET_KEY=$VAL" >/dev/null; unset VAL
+hoppy container template env --app-id "$APP" --container-id "$C" --add SCALEWAY_TEM_PROJECT_ID=d788b63e-c945-4695-be13-4b7e7e93eed4
+hoppy container template env --app-id "$APP" --container-id "$C" --list
+# both names listed? only then:
+hoppy container template env --app-id "$APP" --container-id "$C" --add MAIL_PROVIDER=scaleway
+hoppy container template env --app-id "$APP" --container-id "$C" --list
+```
+
+The first `--list` comes before the switch: with a value missing, the switch would roll a container that refuses to boot, while without the switch the app keeps sending through Resend. Leave `RESEND_API_KEY` where it is: it is the way back (`--remove MAIL_PROVIDER`, or `--update MAIL_PROVIDER=resend`).
+
+Check: the admin answers (`npm run smoke:public`), then trigger a mail (a password reset for your own account). `scw tem email list project-id=d788b63e-c945-4695-be13-4b7e7e93eed4 mail-rcpt=<your address>` shows it as `sent`. A refused mail leaves `[email] Scaleway send failed { status, type, to }` in the container log, with Scaleway's error type (`permissions_denied`, `invalid_arguments`, `quotas_exceeded`, …) and a masked address.
+
+Rotate the key: `scw iam api-key create application-id=4412b1c9-a91a-488e-83c9-b40bed216c50 expires-at=<date> description=…`, set the new secret with `--update SCALEWAY_TEM_SECRET_KEY=…` as above, check a mail goes out, then `scw iam api-key delete <old access key>`.
+
 ## Production EMAIL_FROM
 
 The `EMAIL_FROM` environment variable for the admin app is injected via bunny Magic Container and must be:

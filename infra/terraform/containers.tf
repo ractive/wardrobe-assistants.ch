@@ -29,7 +29,11 @@
 //   BETTER_AUTH_URL       https://admin.wardrobe-assistants.ch
 //   DATABASE_URL          libsql://<…>.turso.io (also output by database.tf)
 //   DATABASE_AUTH_TOKEN   libSQL JWT
-//   RESEND_API_KEY        re_xxx
+//   MAIL_PROVIDER         "scaleway" (since 2026-12-13); unset = Resend (ADR-027)
+//   SCALEWAY_TEM_SECRET_KEY  UUID: secret key of the Scaleway IAM application
+//                         "wardrobe-assistants.ch" (TransactionalEmailEmailApiCreate only)
+//   SCALEWAY_TEM_PROJECT_ID  d788b63e-c945-4695-be13-4b7e7e93eed4
+//   RESEND_API_KEY        re_xxx; kept as the way back to Resend
 //   EMAIL_FROM            "Wardrobe Assistants <info@wardrobe-assistants.ch>"
 //   NODE_ENV              "production"
 //   PORT                  3000
