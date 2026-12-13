@@ -1,6 +1,6 @@
 // DNS zone + records for wardrobe-assistants.ch.
 //
-// Email stack — two separate email systems coexist by design:
+// Email stack — three separate email systems coexist by design:
 //   - ImprovMX (apex): handles inbound mail to info@wardrobe-assistants.ch.
 //     Apex MX records (improvmx_mx_1 / improvmx_mx_2) and the apex SPF TXT
 //     (apex_spf_txt) are tofu-managed in this file.
@@ -9,6 +9,11 @@
 //     lives at send.* (not the apex). DKIM and the send.* records are
 //     dashboard-managed (lifecycle.ignore_changes = all) — the Resend
 //     dashboard is the source of truth for those.
+//   - Scaleway Transactional Email (from 2026-12-13): outbound transactional
+//     mail when the admin app runs with MAIL_PROVIDER=scaleway. Its envelope
+//     sender is the apex itself, so its SPF include sits in the one apex SPF
+//     record (apex_spf_txt), beside ImprovMX's; its DKIM key is scaleway_dkim.
+//     Resend's records stay: they are the way back.
 //
 // The four records 17098158/17098159/17098160/17098161 belong to the Resend
 // email stack. They're imported for visibility; lifecycle.ignore_changes = all
@@ -82,6 +87,7 @@ resource "bunnynet_dns_record" "mail_cname" {
 }
 
 // iter-20: DMARC now has an rua= reporting address (forwarded via ImprovMX).
+// Scaleway Transactional Email asks for p=none as well, which this says.
 // ignore_changes removed so tofu can drive the value. Next progression:
 // tighten to p=quarantine; pct=25 once reports are clean, then p=reject.
 resource "bunnynet_dns_record" "dmarc_txt" {
@@ -170,16 +176,37 @@ resource "bunnynet_dns_record" "improvmx_mx_2" {
   }
 }
 
-# Apex SPF for ImprovMX (inbound). Only one apex SPF record is allowed per
-# RFC 7208. Resend's MAIL FROM uses send.wardrobe-assistants.ch (its own SPF
-# lives there), so the apex only needs ImprovMX. If Resend ever switches to
-# apex MAIL FROM, merge: v=spf1 include:_spf.resend.com include:spf.improvmx.com ~all
+# Apex SPF: ImprovMX (forwarded mail) and Scaleway Transactional Email, whose
+# envelope sender is the apex. Only one apex SPF record is allowed per
+# RFC 7208, so every apex sender goes into this one record; never add a second
+# `v=spf1` TXT at the apex. Two DNS lookups of the ten SPF allows. The value is
+# the one Scaleway showed for the domain on 2026-12-13 (`scw tem domain get`).
+# Resend's MAIL FROM uses send.wardrobe-assistants.ch (its own SPF lives there),
+# so it needs nothing here.
 resource "bunnynet_dns_record" "apex_spf_txt" {
   zone  = bunnynet_dns_zone.wardrobe_assistants_ch.id
   type  = "TXT"
   name  = ""
-  value = "v=spf1 include:spf.improvmx.com ~all"
+  value = "v=spf1 include:spf.improvmx.com include:_spf.tem.scaleway.com ~all"
   ttl   = 0
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Scaleway Transactional Email DKIM key for wardrobe-assistants.ch (TEM domain
+# eaa54b95-9aae-477a-9c88-a96de2832ed8, project and selector
+# d788b63e-c945-4695-be13-4b7e7e93eed4, region fr-par). The value is the one
+# `scw tem domain get` showed on 2026-12-13; it is public DNS data. A new key
+# from Scaleway means changing it here. Scaleway also suggests an apex MX to
+# blackhole.tem.scaleway.com: not added, the apex MX belongs to ImprovMX.
+resource "bunnynet_dns_record" "scaleway_dkim" {
+  zone  = bunnynet_dns_zone.wardrobe_assistants_ch.id
+  type  = "TXT"
+  name  = "d788b63e-c945-4695-be13-4b7e7e93eed4._domainkey"
+  value = "v=DKIM1; h=sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt2OMoMFL2fl2PSzNznlXu2h3O7gMy+bBeBk/FCNfc+OHZj0jtSB0gq/Qy1xPOCtrShgJKyFD2hqnvmhxzKrw0SUB6wmTnoQ1lI2p+y4Z0KCeIPMBmBbJQQH+f0q2JbiNbPquNxSVsuwwp/VANnbGyy+0GdFyipkG9bMOdJAq+qVbOOy4NiluZBuxajCoKklfDNbW8gdezc9/kM8uydQlIaf+XdM0lqPns2fSkiMkezAxSyjzdbMF3mR2y4xHp5NqMJrgxScA10wuHc2Uez808DIFf4jazLiJwh+QvuX9cwYMjzBVBSMuRKf9A2ywCnfilm2rc5UNLjInqvYbFTgJIQIDAQAB"
+  ttl   = 0
+
   lifecycle {
     prevent_destroy = true
   }
