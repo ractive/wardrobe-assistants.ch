@@ -16,10 +16,13 @@
 //     record (apex_spf_txt), beside ImprovMX's; its DKIM key is scaleway_dkim.
 //     Resend's records stay: they are the way back.
 //
-// The four records 17098158/17098159/17098160/17098161 belong to the Resend
-// email stack. They're imported for visibility; lifecycle.ignore_changes = all
-// keeps OpenTofu from modifying them. The Resend dashboard is the source of
-// truth for those four; rotating the DKIM key happens there.
+// Three Resend records, 17098158 (resend._domainkey DKIM), 17098160 (send
+// TXT) and 17098159 (send MX), are imported for visibility;
+// lifecycle.ignore_changes = all keeps OpenTofu from modifying them. The
+// Resend dashboard is the source of truth for those three; rotating the DKIM
+// key happens there. Resend's Forge `mail` CNAME (mail_cname) and the DMARC
+// record (dmarc_txt, 17098161) are tofu-managed like every other record here:
+// change them in this file, not in the bunny dashboard.
 
 resource "bunnynet_dns_zone" "wardrobe_assistants_ch" {
   domain = "wardrobe-assistants.ch"

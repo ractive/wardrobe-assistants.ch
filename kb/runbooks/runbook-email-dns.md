@@ -32,7 +32,9 @@ Apex MX belongs entirely to ImprovMX. Resend (Forge) uses `mail.wardrobe-assista
 
 **Note:** Only one apex SPF TXT record is allowed (RFC 7208). The apex SPF (`apex_spf_txt`) therefore carries both apex senders, ImprovMX and Scaleway (two DNS lookups of the ten SPF allows). Any further apex sender goes into that same record; never add a second `v=spf1` TXT at the apex.
 
-### Resend (dashboard-managed, `lifecycle.ignore_changes = all`)
+### Resend
+
+DKIM and the legacy `send.*` records are dashboard-managed (`lifecycle.ignore_changes = all`): the Resend dashboard is their source of truth. The `mail` CNAME is tofu-managed (`mail_cname`, no `ignore_changes`): when Resend changes the Forge target, change it in `dns.tf`, not in the bunny dashboard, or the next apply reverts it.
 
 | Type | Name | Purpose |
 |------|------|---------|
@@ -80,6 +82,14 @@ dig TXT d788b63e-c945-4695-be13-4b7e7e93eed4._domainkey.wardrobe-assistants.ch +
 # (one TXT string holds at most 255 characters); joined without the `" "`
 # between them, it must equal the dns.tf value
 
+# Resend Forge Return-Path (the live Resend envelope)
+dig CNAME mail.wardrobe-assistants.ch +short
+# Should return: send.forge.rmta.net.
+dig TXT mail.wardrobe-assistants.ch +short
+# Should return a "v=spf1 ip4:… ~all" record (through the CNAME)
+dig MX mail.wardrobe-assistants.ch +short
+# Should return: 10 feedback.forge.rmta.net.
+
 # DMARC
 dig TXT _dmarc.wardrobe-assistants.ch +short
 # Should include rua=mailto:dmarc-reports@...
@@ -89,6 +99,7 @@ Then:
 1. Log in to the ImprovMX dashboard — both MX and SPF should show a green checkmark.
 2. Send a test mail to `info@wardrobe-assistants.ch` and confirm it arrives at the configured destination mailbox.
 3. `scw tem domain check eaa54b95-9aae-477a-9c88-a96de2832ed8`, then `scw tem domain get eaa54b95-9aae-477a-9c88-a96de2832ed8`: `status` must be `checked` (Scaleway may take a few minutes to re-check).
+4. After switching back to Resend: the `Return-Path` header of a mail Resend sent must end in `@mail.wardrobe-assistants.ch` (Forge), which `dig` alone cannot show.
 
 ## Mail provider (Scaleway Transactional Email or Resend)
 
