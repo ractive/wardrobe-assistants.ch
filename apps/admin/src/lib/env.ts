@@ -41,26 +41,11 @@ export const envSchema = z
     ),
     RESEND_API_KEY: z.string().optional(),
     // With MAIL_PROVIDER=scaleway: the secret key of an IAM application whose
-    // policy allows only TransactionalEmailEmailApiCreate.
-    SCALEWAY_TEM_SECRET_KEY: blankIsUnset(
-      z
-        .string()
-        .regex(
-          UUID,
-          "SCALEWAY_TEM_SECRET_KEY must be the API key's secret key (a UUID), not its access key",
-        )
-        .optional(),
-    ),
+    // policy allows only TransactionalEmailEmailApiCreate. Its UUID shape is
+    // checked below, only while Scaleway is the chosen service.
+    SCALEWAY_TEM_SECRET_KEY: blankIsUnset(z.string().optional()),
     // With MAIL_PROVIDER=scaleway: the Scaleway project that holds the domain.
-    SCALEWAY_TEM_PROJECT_ID: blankIsUnset(
-      z
-        .string()
-        .regex(
-          UUID,
-          "SCALEWAY_TEM_PROJECT_ID must be a Scaleway project id (a UUID)",
-        )
-        .optional(),
-    ),
+    SCALEWAY_TEM_PROJECT_ID: blankIsUnset(z.string().optional()),
     // Only consulted by `seed:admin` / `db:reset`. Not needed for the
     // running app — left optional so dev/prod boots don't trip on absence.
     ADMIN_EMAIL: z.string().optional(),
@@ -95,6 +80,29 @@ export const envSchema = z
   })
   .superRefine((value, ctx) => {
     const { NODE_ENV, DATABASE_URL, BETTER_AUTH_SECRET, MAIL_PROVIDER } = value;
+
+    // Scaleway's values must be UUIDs while Scaleway is the chosen service, in
+    // every NODE_ENV: a pasted access key (`SCW…`) stops the boot by name,
+    // never echoing the value. While Resend is chosen they are ignored, so
+    // staging them ahead of the switch cannot stop a running Resend setup.
+    if (MAIL_PROVIDER === "scaleway") {
+      const shapes = [
+        [
+          "SCALEWAY_TEM_SECRET_KEY",
+          "SCALEWAY_TEM_SECRET_KEY must be the API key's secret key (a UUID), not its access key",
+        ],
+        [
+          "SCALEWAY_TEM_PROJECT_ID",
+          "SCALEWAY_TEM_PROJECT_ID must be a Scaleway project id (a UUID)",
+        ],
+      ] as const;
+      for (const [key, message] of shapes) {
+        const v = value[key];
+        if (v !== undefined && !UUID.test(v)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message });
+        }
+      }
+    }
 
     if (NODE_ENV === "development" && !DATABASE_URL.startsWith("file:")) {
       ctx.addIssue({

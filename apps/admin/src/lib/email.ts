@@ -49,6 +49,8 @@ function missingMailSetting(): string | undefined {
   return env.resendApiKey === undefined ? "RESEND_API_KEY" : undefined;
 }
 
+const SCALEWAY_TIMEOUT_MS = 15_000;
+
 // Scaleway Transactional Email exists only in the region fr-par.
 const SCALEWAY_TEM_URL =
   "https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/emails";
@@ -89,6 +91,9 @@ async function sendViaScaleway(mail: OutgoingMail): Promise<void> {
   try {
     response = await fetch(SCALEWAY_TEM_URL, {
       method: "POST",
+      // A stalled Scaleway must not hold a password reset or an offer action
+      // for undici's 300 s default: give up and report the generic error.
+      signal: AbortSignal.timeout(SCALEWAY_TIMEOUT_MS),
       headers: {
         "X-Auth-Token": secretKey,
         "Content-Type": "application/json",
@@ -127,6 +132,8 @@ async function sendViaScaleway(mail: OutgoingMail): Promise<void> {
     });
     throw new Error("Email could not be sent.");
   }
+  // Release the connection; the accepted mail's id is not needed.
+  await response.body?.cancel();
 }
 
 export async function sendEmail(input: SendEmailInput): Promise<void> {

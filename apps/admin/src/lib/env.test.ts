@@ -190,6 +190,25 @@ describe("env schema", () => {
       expect(message).not.toContain(accessKey);
     });
 
+    it("ignores a malformed Scaleway value while Resend is chosen", () => {
+      const r = envSchema.safeParse({
+        ...baseProd,
+        SCALEWAY_TEM_SECRET_KEY: "SCWXXXXXXXXXXXXXXXXX",
+        SCALEWAY_TEM_PROJECT_ID: "wardrobe",
+      });
+      expect(r.success).toBe(true);
+    });
+
+    it("checks the UUID shape in dev too once Scaleway is chosen", () => {
+      const r = envSchema.safeParse({
+        ...baseDev,
+        MAIL_PROVIDER: "scaleway",
+        SCALEWAY_TEM_SECRET_KEY: "SCWXXXXXXXXXXXXXXXXX",
+      });
+      expect(r.success).toBe(false);
+      expect(firstMessageFor(r, "SCALEWAY_TEM_SECRET_KEY")).toMatch(/UUID/);
+    });
+
     it("rejects a project id that is not a UUID", () => {
       const r = envSchema.safeParse({
         ...scalewayProd,

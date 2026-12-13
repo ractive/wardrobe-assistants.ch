@@ -103,6 +103,7 @@ describe("sendEmail with MAIL_PROVIDER=scaleway", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(SCALEWAY_URL);
     expect(init.method).toBe("POST");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(init.headers).toEqual({
       "X-Auth-Token": SECRET,
       "Content-Type": "application/json",
@@ -177,6 +178,22 @@ describe("sendEmail with MAIL_PROVIDER=scaleway", () => {
     await expect(sendEmail(mail)).rejects.toThrow("Email could not be sent.");
     expect(error).toHaveBeenCalledWith("[email] Scaleway send threw", {
       name: "TypeError",
+      to: "c*******@example.com",
+    });
+  });
+
+  it("gives up on a stalled Scaleway with the generic error", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockRejectedValue(
+      new DOMException(
+        "The operation was aborted due to timeout",
+        "TimeoutError",
+      ),
+    );
+
+    await expect(sendEmail(mail)).rejects.toThrow("Email could not be sent.");
+    expect(error).toHaveBeenCalledWith("[email] Scaleway send threw", {
+      name: "TimeoutError",
       to: "c*******@example.com",
     });
   });
