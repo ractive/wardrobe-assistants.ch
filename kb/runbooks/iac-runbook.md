@@ -40,7 +40,7 @@ infra/terraform/
   providers.tf               # required_providers + provider "bunnynet" + http backend
   variables.tf               # all input variables (bunny_api_key marked sensitive)
   outputs.tf                 # CDN hostnames, storage endpoints, container app id, DB URL
-  dns.tf                     # bunnynet_dns_zone + 7 records (4 Resend-managed = ignore_changes)
+  dns.tf                     # bunnynet_dns_zone + records (3 Resend-managed = ignore_changes)
   storage.tf                 # bunnynet_storage_zone × 2 (homepage, terraform_state)
   pullzones.tf               # bunnynet_pullzone × 2 + 3 hostnames
   containers.tf              # image registry; admin app read via data sources (not in state)
@@ -240,6 +240,7 @@ tofu import 'bunnynet_dns_record.send_spf_txt'    '775662|17098160'
 tofu import 'bunnynet_dns_record.send_mx'         '775662|17098159'
 tofu import 'bunnynet_dns_record.apex_spf_txt'    '775662|17217593'
 tofu import 'bunnynet_dns_record.scaleway_dkim'   '775662|38167832'
+tofu import 'bunnynet_dns_record.mail_cname'      '775662|35977213'
 ```
 
 ### 2 — Storage zones
@@ -339,7 +340,7 @@ Bunny doesn't expose a token-generation API in a way the provider can consume. U
 
 ### Resend-managed DNS records: `ignore_changes = all`
 
-DKIM, SPF, MX, DMARC are owned by Resend. Imported for visibility; OpenTofu never modifies them.
+Resend's DKIM (`resend._domainkey`) and the legacy `send` SPF TXT and MX are owned by Resend. Imported for visibility; OpenTofu never modifies them. DMARC (`dmarc_txt`) and Resend's Forge `mail` CNAME (`mail_cname`) are tofu-managed: change them in `dns.tf`.
 
 ### Generated config (`tofu plan -generate-config-out`) leaks env-var values
 
@@ -379,6 +380,7 @@ This is the project's primary DR primitive — no external `.dump` script needed
 | MX send | `bunnynet_dns_record.send_mx` | `17098159` |
 | TXT apex SPF (ImprovMX + Scaleway) | `bunnynet_dns_record.apex_spf_txt` | `17217593` |
 | TXT Scaleway DKIM | `bunnynet_dns_record.scaleway_dkim` | `38167832` |
+| CNAME mail (Resend Forge Return-Path) | `bunnynet_dns_record.mail_cname` | `35977213` |
 | Storage zone homepage | `bunnynet_storage_zone.homepage` | `1498270` |
 | Storage zone state | `bunnynet_storage_zone.terraform_state` | `1503083` |
 | Pull zone homepage | `bunnynet_pullzone.homepage` | `5798479` |

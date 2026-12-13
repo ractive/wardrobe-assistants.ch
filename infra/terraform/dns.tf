@@ -4,21 +4,25 @@
 //   - ImprovMX (apex): handles inbound mail to info@wardrobe-assistants.ch.
 //     Apex MX records (improvmx_mx_1 / improvmx_mx_2) and the apex SPF TXT
 //     (apex_spf_txt) are tofu-managed in this file.
-//   - Resend (send.* subdomain): handles outbound transactional mail. Uses
-//     send.wardrobe-assistants.ch as the MAIL FROM envelope domain, so SPF
-//     lives at send.* (not the apex). DKIM and the send.* records are
-//     dashboard-managed (lifecycle.ignore_changes = all) — the Resend
-//     dashboard is the source of truth for those.
+//   - Resend (Forge): outbound transactional mail when the admin app runs
+//     without MAIL_PROVIDER=scaleway. Its Return-Path (MAIL FROM) is
+//     mail.wardrobe-assistants.ch, which CNAMEs to Resend's Forge host
+//     (mail_cname), so its SPF and bounce MX come from there, not the apex.
+//     The DKIM key and the legacy send.* records are dashboard-managed
+//     (lifecycle.ignore_changes = all) and stay, as Resend asks.
 //   - Scaleway Transactional Email (from 2026-12-13): outbound transactional
 //     mail when the admin app runs with MAIL_PROVIDER=scaleway. Its envelope
 //     sender is the apex itself, so its SPF include sits in the one apex SPF
 //     record (apex_spf_txt), beside ImprovMX's; its DKIM key is scaleway_dkim.
 //     Resend's records stay: they are the way back.
 //
-// The four records 17098158/17098159/17098160/17098161 belong to the Resend
-// email stack. They're imported for visibility; lifecycle.ignore_changes = all
-// keeps OpenTofu from modifying them. The Resend dashboard is the source of
-// truth for those four; rotating the DKIM key happens there.
+// Three Resend records, 17098158 (resend._domainkey DKIM), 17098160 (send
+// TXT) and 17098159 (send MX), are imported for visibility;
+// lifecycle.ignore_changes = all keeps OpenTofu from modifying them. The
+// Resend dashboard is the source of truth for those three; rotating the DKIM
+// key happens there. Resend's Forge `mail` CNAME (mail_cname) and the DMARC
+// record (dmarc_txt, 17098161) are tofu-managed like every other record here:
+// change them in this file, not in the bunny dashboard.
 
 resource "bunnynet_dns_zone" "wardrobe_assistants_ch" {
   domain = "wardrobe-assistants.ch"
@@ -144,9 +148,9 @@ resource "bunnynet_dns_record" "send_mx" {
 
 # iter-20: ImprovMX apex MX records for inbound info@wardrobe-assistants.ch.
 # These are tofu-managed (no lifecycle.ignore_changes) — the source of truth
-# is this file. ImprovMX coexists with Resend's send.* subdomain by design:
-# Resend uses send.wardrobe-assistants.ch for MAIL FROM, so apex MX belongs
-# entirely to ImprovMX.
+# is this file. Resend's Return-Path is mail.wardrobe-assistants.ch (Forge,
+# mail_cname) and Scaleway needs no MX, so apex MX belongs entirely to
+# ImprovMX.
 #
 # Note on CNAME-at-apex coexistence: bunny.net DNS performs CNAME flattening
 # at the apex (resolver returns the flattened A/AAAA), so MX/TXT records can
@@ -181,8 +185,8 @@ resource "bunnynet_dns_record" "improvmx_mx_2" {
 # RFC 7208, so every apex sender goes into this one record; never add a second
 # `v=spf1` TXT at the apex. Two DNS lookups of the ten SPF allows. The value is
 # the one Scaleway showed for the domain on 2026-12-13 (`scw tem domain get`).
-# Resend's MAIL FROM uses send.wardrobe-assistants.ch (its own SPF lives there),
-# so it needs nothing here.
+# Resend's MAIL FROM is mail.wardrobe-assistants.ch (Forge, via mail_cname),
+# whose SPF comes through the CNAME, so it needs nothing here.
 resource "bunnynet_dns_record" "apex_spf_txt" {
   zone  = bunnynet_dns_zone.wardrobe_assistants_ch.id
   type  = "TXT"
