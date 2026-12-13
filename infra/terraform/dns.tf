@@ -1,6 +1,6 @@
 // DNS zone + records for wardrobe-assistants.ch.
 //
-// Email stack — two separate email systems coexist by design:
+// Email stack — three separate email systems coexist by design:
 //   - ImprovMX (apex): handles inbound mail to info@wardrobe-assistants.ch.
 //     Apex MX records (improvmx_mx_1 / improvmx_mx_2) and the apex SPF TXT
 //     (apex_spf_txt) are tofu-managed in this file.

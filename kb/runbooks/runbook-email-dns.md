@@ -75,7 +75,9 @@ dig TXT wardrobe-assistants.ch +short
 
 # Scaleway DKIM
 dig TXT d788b63e-c945-4695-be13-4b7e7e93eed4._domainkey.wardrobe-assistants.ch +short
-# Should return the v=DKIM1 key from dns.tf
+# Should return the v=DKIM1 key from dns.tf, split into two quoted strings
+# (one TXT string holds at most 255 characters); joined without the `" "`
+# between them, it must equal the dns.tf value
 
 # DMARC
 dig TXT _dmarc.wardrobe-assistants.ch +short
