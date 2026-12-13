@@ -198,30 +198,16 @@ resource "bunnynet_dns_record" "apex_spf_txt" {
   }
 }
 
-# The first Scaleway DKIM key, from the shared project d788b63e-… (TEM domain
-# eaa54b95-9aae-477a-9c88-a96de2832ed8, revoked on 2026-12-13 when the domain
-# moved to its own project; see scaleway_tem_dkim below). Dead since then;
-# removed once the new domain is checked and production sends through it.
-# Scaleway also suggests an apex MX to blackhole.tem.scaleway.com: not added,
-# the apex MX belongs to ImprovMX.
-resource "bunnynet_dns_record" "scaleway_dkim" {
-  zone  = bunnynet_dns_zone.wardrobe_assistants_ch.id
-  type  = "TXT"
-  name  = "d788b63e-c945-4695-be13-4b7e7e93eed4._domainkey"
-  value = "v=DKIM1; h=sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt2OMoMFL2fl2PSzNznlXu2h3O7gMy+bBeBk/FCNfc+OHZj0jtSB0gq/Qy1xPOCtrShgJKyFD2hqnvmhxzKrw0SUB6wmTnoQ1lI2p+y4Z0KCeIPMBmBbJQQH+f0q2JbiNbPquNxSVsuwwp/VANnbGyy+0GdFyipkG9bMOdJAq+qVbOOy4NiluZBuxajCoKklfDNbW8gdezc9/kM8uydQlIaf+XdM0lqPns2fSkiMkezAxSyjzdbMF3mR2y4xHp5NqMJrgxScA10wuHc2Uez808DIFf4jazLiJwh+QvuX9cwYMjzBVBSMuRKf9A2ywCnfilm2rc5UNLjInqvYbFTgJIQIDAQAB"
-  ttl   = 0
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
 # Scaleway Transactional Email DKIM key for wardrobe-assistants.ch in its own
 # Scaleway project (ADR-027, 2026-12-13): TEM domain
 # 7b85901c-4be7-422b-9a20-ca0a4eb98b04, project and selector
 # b0a636d7-5c75-4354-9ce2-e64720213543, region fr-par. The value is the one
 # `scw tem domain get` showed on 2026-12-13; it is public DNS data. A new key
-# from Scaleway means changing it here.
+# from Scaleway means changing it here. The first key, under the selector
+# d788b63e-…, belonged to the domain in the shared project; it was revoked
+# when the domain moved and its record removed the same day. Scaleway also
+# suggests an apex MX to blackhole.tem.scaleway.com: not added, the apex MX
+# belongs to ImprovMX.
 resource "bunnynet_dns_record" "scaleway_tem_dkim" {
   zone  = bunnynet_dns_zone.wardrobe_assistants_ch.id
   type  = "TXT"

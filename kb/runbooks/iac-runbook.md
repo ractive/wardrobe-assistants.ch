@@ -239,7 +239,7 @@ tofu import 'bunnynet_dns_record.resend_dkim_txt' '775662|17098158'
 tofu import 'bunnynet_dns_record.send_spf_txt'    '775662|17098160'
 tofu import 'bunnynet_dns_record.send_mx'         '775662|17098159'
 tofu import 'bunnynet_dns_record.apex_spf_txt'    '775662|17217593'
-tofu import 'bunnynet_dns_record.scaleway_dkim'   '775662|38167832'
+tofu import 'bunnynet_dns_record.scaleway_tem_dkim' '775662|38171809'
 tofu import 'bunnynet_dns_record.mail_cname'      '775662|35977213'
 ```
 
@@ -379,7 +379,7 @@ This is the project's primary DR primitive — no external `.dump` script needed
 | TXT send (SPF) | `bunnynet_dns_record.send_spf_txt` | `17098160` |
 | MX send | `bunnynet_dns_record.send_mx` | `17098159` |
 | TXT apex SPF (ImprovMX + Scaleway) | `bunnynet_dns_record.apex_spf_txt` | `17217593` |
-| TXT Scaleway DKIM | `bunnynet_dns_record.scaleway_dkim` | `38167832` |
+| TXT Scaleway DKIM | `bunnynet_dns_record.scaleway_tem_dkim` | `38171809` |
 | CNAME mail (Resend Forge Return-Path) | `bunnynet_dns_record.mail_cname` | `35977213` |
 | Storage zone homepage | `bunnynet_storage_zone.homepage` | `1498270` |
 | Storage zone state | `bunnynet_storage_zone.terraform_state` | `1503083` |
