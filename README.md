@@ -115,7 +115,8 @@ The two-origin split is deliberate: an XSS on the public homepage cannot read ad
 Required CI secrets:
 
 - `secrets.GITHUB_TOKEN` — provided automatically
-- `secrets.BUNNY_API_KEY`
+- `secrets.BUNNY_DEPLOY_KEY` — scoped bunny API key: purge the homepage pull zone, update the admin app
+- `secrets.BUNNYNET_API_KEY` — bunny account API key, OpenTofu workflows only
 - `secrets.BUNNY_STORAGE_ZONE_NAME`, `secrets.BUNNY_STORAGE_PASSWORD`, `secrets.BUNNY_PULL_ZONE_ID` — homepage upload
 - `secrets.BUNNY_REGISTRY`, `secrets.BUNNY_REGISTRY_USERNAME`, `secrets.BUNNY_REGISTRY_PASSWORD` — admin Docker push
 - `secrets.DATABASE_URL`, `secrets.DATABASE_AUTH_TOKEN_FULL`, `secrets.BETTER_AUTH_SECRET`, `secrets.RESEND_API_KEY` — admin runtime

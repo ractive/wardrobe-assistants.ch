@@ -117,7 +117,8 @@ apply` — that step stays manual on the laptop.
 
 | Secret | Mirror of `.env.local` var | Purpose |
 |---|---|---|
-| `BUNNYNET_API_KEY` | `BUNNY_API_KEY` | Bunny account API key — exposed to OpenTofu as `TF_VAR_bunny_api_key`. Already used by `deploy.yml`. |
+| `BUNNYNET_API_KEY` | `BUNNY_API_KEY` | Bunny account API key — exposed to OpenTofu as `TF_VAR_bunny_api_key`. |
+| `BUNNY_DEPLOY_KEY` | (CI-only) | Scoped bunny API key for `deploy.yml`: `PullZone.Purge` on pull zone 5798479, `MagicContainers.Update` on app `h4vme6Uhod4W3Yu`. Expires after a year. |
 | `TERRAFORM_STATE_STORAGE_KEY_READONLY` | (CI-only — laptop uses `TERRAFORM_STATE_STORAGE_KEY_FULL` from `.env.local`) | Read-only password for `wardrobe-assistants-terraform-state` — written into a temp backend-config file inside the runner, never to the command line. CI workflows only `tofu plan` (with `-lock=false`) so write access is not needed; least-privilege isolates a leaked CI token from being able to corrupt state. |
 
 The naming asymmetry on the API key is intentional but easy to miss. Don't
