@@ -117,11 +117,24 @@ apply` — that step stays manual on the laptop.
 
 | Secret | Mirror of `.env.local` var | Purpose |
 |---|---|---|
-| `BUNNYNET_API_KEY` | `BUNNY_API_KEY` | Bunny account API key — exposed to OpenTofu as `TF_VAR_bunny_api_key`. Already used by `deploy.yml`. |
+| `BUNNYNET_API_KEY` | `BUNNY_API_KEY` | Bunny account API key — exposed to OpenTofu as `TF_VAR_bunny_api_key`. |
+| `BUNNY_DEPLOY_KEY` | (CI-only) | Scoped bunny API key for `deploy.yml`: `PullZone.Purge` on pull zone 5798479, `MagicContainers.Update` on app `h4vme6Uhod4W3Yu`. **Expires 2027-12-22**, see "Rotating the deploy key". |
 | `TERRAFORM_STATE_STORAGE_KEY_READONLY` | (CI-only — laptop uses `TERRAFORM_STATE_STORAGE_KEY_FULL` from `.env.local`) | Read-only password for `wardrobe-assistants-terraform-state` — written into a temp backend-config file inside the runner, never to the command line. CI workflows only `tofu plan` (with `-lock=false`) so write access is not needed; least-privilege isolates a leaked CI token from being able to corrupt state. |
 
 The naming asymmetry on the API key is intentional but easy to miss. Don't
 rename either side without updating both.
+
+### Rotating the deploy key
+
+`BUNNY_DEPLOY_KEY` expires 2027-12-22; bunny sends an email before that. A key can't be edited, so a new expiry date, pull zone or app needs a new key:
+
+1. Dashboard → Account → Scoped API keys → "Clone" the key with a new expiry date. For another pull zone or app, create one with the permissions in the table above; "Selected" with an empty list means every resource in the account.
+2. `gh secret set BUNNY_DEPLOY_KEY -R ractive/wardrobe-assistants.ch` (prompts for the value).
+3. Run the deploy workflow. When `build-homepage` and `build-admin` are both green, delete the old key and update the date here and in the table.
+
+With an expired key, the homepage is uploaded but not purged (visitors can get old pages), and the admin image is pushed but not rolled out.
+
+`MagicContainers.Update` also covers a shell in the running container (`POST /apps/{id}/exec`) and its environment. If the key leaks, delete it and replace the admin app's secrets too.
 
 ### `terraform-plan.yml` — PR plan comment
 
@@ -459,5 +472,6 @@ Then point everything at the new app id:
 
 - `infra/terraform/variables.tf`: `admin_container_app_id` default; the plan's data sources must resolve.
 - `infra/terraform/pullzones.tf`: nothing (the origin block is `ignore_changes`), but check the pull zone's origin in the dashboard points at the new endpoint.
+- GitHub secret `BUNNY_DEPLOY_KEY`: the old key only covers the old app id, so create a new one ("Rotating the deploy key"). The same goes for a recreated homepage pull zone, together with `BUNNY_PULL_ZONE_ID`.
 - GitHub Actions variable `APP_ID` (used by `deploy.yml`), then run the deploy workflow once.
 - If pull zone `5798594` is gone too: omit `--pull-zone-id`, let bunny create one, then update `bunnynet_dns_record.admin_cname` and re-import the new pull zone.

@@ -89,7 +89,7 @@ jobs:
           destination: "/"
           storageZoneName: ${{ secrets.BUNNY_STORAGE_ZONE_NAME }}
           storagePassword: ${{ secrets.BUNNY_STORAGE_PASSWORD }}
-          accessKey: ${{ secrets.BUNNYNET_API_KEY }}
+          accessKey: ${{ secrets.BUNNY_DEPLOY_KEY }}
           pullZoneId: ${{ secrets.BUNNY_PULL_ZONE_ID }}
           upload: "true"
           remove: "true"
@@ -243,6 +243,6 @@ jobs:
         uses: BunnyWay/actions/container-update-image@931a74b9c45ea9f9f01435fbbf1649830e67d3b3
         with:
           app_id: ${{ vars.APP_ID }}
-          api_key: ${{ secrets.BUNNYNET_API_KEY }}
+          api_key: ${{ secrets.BUNNY_DEPLOY_KEY }}
           container: wardrobe-assistants-admin
           image_tag: ${{ github.sha }}
