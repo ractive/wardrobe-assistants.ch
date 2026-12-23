@@ -128,7 +128,7 @@ apply` — that step stays manual on the laptop.
 ```bash
 infra/scripts/bunny-keys.sh --apply "wardrobe-assistants.ch deploy" "wardrobe-assistants.ch tofu-read"
 gh workflow run terraform-drift-check.yml -R ractive/wardrobe-assistants.ch
-gh run rerun <id of the last "Verify and Deploy" on main> -R ractive/wardrobe-assistants.ch
+gh workflow run deploy.yml -R ractive/wardrobe-assistants.ch   # deploys main again
 infra/scripts/bunny-keys.sh --delete-old "wardrobe-assistants.ch deploy" "wardrobe-assistants.ch tofu-read"
 ```
 

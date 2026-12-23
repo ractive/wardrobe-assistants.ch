@@ -33,6 +33,9 @@ jobs:
       - uses: opentofu/setup-opentofu@v2
         with:
           tofu_version: 1.11.6
+          # The wrapper loses exit code 2 (drift) and copies what tofu prints, the state
+          # included (scripts/with-scoped-key.py), into the step's outputs.
+          tofu_wrapper: false
 
       - name: Write backend-config (never on the command line)
         env:
@@ -62,12 +65,13 @@ jobs:
           set -e
           echo "exitcode=$EXIT" >> "$GITHUB_OUTPUT"
           cat plan.txt
-          # Exit codes: 0 = clean, 1 = error, 2 = drift detected.
+          # Exit codes: 0 = clean, 2 = drift detected, anything else = error.
           # Don't fail the step on 2 — we want to handle it via the issue
           # opener below and still surface the workflow as red at the end.
-          if [ "$EXIT" -eq 1 ]; then
-            exit 1
-          fi
+          case "$EXIT" in
+            0 | 2) ;;
+            *) echo "tofu plan exited with $EXIT" >&2; exit "$EXIT" ;;
+          esac
 
       - name: Open or update drift issue
         if: steps.plan.outputs.exitcode == '2'

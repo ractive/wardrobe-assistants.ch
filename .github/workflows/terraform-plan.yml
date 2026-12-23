@@ -32,6 +32,9 @@ jobs:
       - uses: opentofu/setup-opentofu@v2
         with:
           tofu_version: 1.11.6
+          # The wrapper loses exit code 2 (drift) and copies what tofu prints, the state
+          # included (scripts/with-scoped-key.py), into the step's outputs.
+          tofu_wrapper: false
 
       - name: Write backend-config (never on the command line)
         env:

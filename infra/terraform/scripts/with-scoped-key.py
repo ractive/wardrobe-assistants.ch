@@ -20,6 +20,10 @@ keys. The database API itself does accept them. So this starts a relay on
   noticed (the zone itself says so), a new signing key is not;
 - everything else is passed on as it is. Only GET: this is for plans.
 
+In a workflow, opentofu/setup-opentofu needs `tofu_wrapper: false`: its wrapper
+copies the output of `tofu state pull`, passwords included, into the step's
+outputs, which a run with debug logging prints.
+
 Not needed any more once the provider reads databases and DNSSEC with a
 read-only key (last looked at: 0.21.1, internal/api/client.go, getJWTToken, and
 dnszone.go, postDnssec).
