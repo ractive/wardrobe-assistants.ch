@@ -138,7 +138,7 @@ With an expired deploy key, the homepage is uploaded but not purged (visitors ca
 
 `MagicContainers.Update` (deploy key) also covers a shell in the running container (`POST /apps/{id}/exec`) and its environment, and `MagicContainers.Read` (OpenTofu key) shows the environment. If a key leaks, delete it and replace the admin app's secrets too.
 
-CI's plans run through `infra/terraform/scripts/with-scoped-key.py`, because the provider cannot read databases with a scoped key by itself, and leave out the image registry (`-exclude`), because reading it needs a key for every container app in the account. A plan on the laptop shows it.
+CI's plans run through `infra/terraform/scripts/with-scoped-key.py`, because the provider cannot read databases and zones with DNSSEC with a read-only key by itself, and leave out the image registry (`-exclude`), because reading it needs a key for every container app in the account. A plan on the laptop shows it.
 
 ### `terraform-plan.yml` — PR plan comment
 
