@@ -49,10 +49,15 @@ jobs:
       - name: tofu plan -detailed-exitcode
         id: plan
         env:
-          TF_VAR_bunny_api_key: ${{ secrets.BUNNYNET_API_KEY }}
+          TF_VAR_bunny_api_key: ${{ secrets.BUNNY_TOFU_READ_KEY }}
         run: |
           set +e
-          tofu plan -lock=false -detailed-exitcode -input=false -no-color > plan.txt 2>&1
+          # Through scripts/with-scoped-key.py: the provider cannot read databases with
+          # a scoped key by itself.
+          # Without the image registry: reading it needs a key for every container app in
+          # the shared account, their secrets included. Its token and type are ignored
+          # anyway (containers.tf).
+          scripts/with-scoped-key.py tofu plan -exclude=bunnynet_compute_container_imageregistry.ghcr_ractive -lock=false -detailed-exitcode -input=false -no-color > plan.txt 2>&1
           EXIT=$?
           set -e
           echo "exitcode=$EXIT" >> "$GITHUB_OUTPUT"
