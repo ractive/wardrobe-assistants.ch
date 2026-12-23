@@ -1,5 +1,5 @@
 variable "bunny_api_key" {
-  description = "Bunny.net account API key. Set via TF_VAR_bunny_api_key (typically maps to BUNNY_API_KEY in .env.local)."
+  description = "Bunny.net API key. Set via TF_VAR_bunny_api_key: the account key on the laptop (BUNNY_API_KEY in .env.local), a scoped, read-only key in CI (the BUNNY_TOFU_READ_KEY secret)."
   type        = string
   sensitive   = true
 }

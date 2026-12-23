@@ -117,24 +117,28 @@ apply` — that step stays manual on the laptop.
 
 | Secret | Mirror of `.env.local` var | Purpose |
 |---|---|---|
-| `BUNNYNET_API_KEY` | `BUNNY_API_KEY` | Bunny account API key — exposed to OpenTofu as `TF_VAR_bunny_api_key`. |
-| `BUNNY_DEPLOY_KEY` | (CI-only) | Scoped bunny API key for `deploy.yml`: `PullZone.Purge` on pull zone 5798479, `MagicContainers.Update` on app `h4vme6Uhod4W3Yu`. **Expires 2027-12-22**, see "Rotating the deploy key". |
+| `BUNNY_TOFU_READ_KEY` | (CI-only — laptop uses the account key, `BUNNY_API_KEY` from `.env.local`) | Scoped bunny API key that reads this project's zones, app and database and changes nothing — exposed to OpenTofu as `TF_VAR_bunny_api_key`. **Expires 2027-12-23**, see "Refreshing the scoped keys". |
+| `BUNNY_DEPLOY_KEY` | (CI-only) | Scoped bunny API key for `deploy.yml`: `PullZone.Purge` on pull zone 5798479, `MagicContainers.Update` on app `h4vme6Uhod4W3Yu`. **Expires 2027-12-22**, see "Refreshing the scoped keys". |
 | `TERRAFORM_STATE_STORAGE_KEY_READONLY` | (CI-only — laptop uses `TERRAFORM_STATE_STORAGE_KEY_FULL` from `.env.local`) | Read-only password for `wardrobe-assistants-terraform-state` — written into a temp backend-config file inside the runner, never to the command line. CI workflows only `tofu plan` (with `-lock=false`) so write access is not needed; least-privilege isolates a leaked CI token from being able to corrupt state. |
 
-The naming asymmetry on the API key is intentional but easy to miss. Don't
-rename either side without updating both.
+### Refreshing the scoped keys
 
-### Rotating the deploy key
+`BUNNY_DEPLOY_KEY` expires 2027-12-22, `BUNNY_TOFU_READ_KEY` 2027-12-23; bunny sends an email before that. ractive.ch has the script and the steps for all projects: [bunny-keys-runbook](https://github.com/ractive/ractive.ch/blob/main/kb/runbooks/bunny-keys-runbook.md). In short, in a checkout of ractive.ch:
 
-`BUNNY_DEPLOY_KEY` expires 2027-12-22; bunny sends an email before that. A key can't be edited, so a new expiry date, pull zone or app needs a new key:
+```bash
+infra/scripts/bunny-keys.sh --apply "wardrobe-assistants.ch deploy" "wardrobe-assistants.ch tofu-read"
+gh workflow run terraform-drift-check.yml -R ractive/wardrobe-assistants.ch
+gh workflow run deploy.yml -R ractive/wardrobe-assistants.ch   # deploys main again
+infra/scripts/bunny-keys.sh --delete-old "wardrobe-assistants.ch deploy" "wardrobe-assistants.ch tofu-read"
+```
 
-1. Dashboard → Account → Scoped API keys → "Clone" the key with a new expiry date. For another pull zone or app, create one with the permissions in the table above; "Selected" with an empty list means every resource in the account.
-2. `gh secret set BUNNY_DEPLOY_KEY -R ractive/wardrobe-assistants.ch` (prompts for the value).
-3. Run the deploy workflow. When `build-homepage` and `build-admin` are both green, delete the old key and update the date here and in the table.
+A new or recreated zone, app or database needs new keys too: put its id into the script first.
 
-With an expired key, the homepage is uploaded but not purged (visitors can get old pages), and the admin image is pushed but not rolled out.
+With an expired deploy key, the homepage is uploaded but not purged (visitors can get old pages), and the admin image is pushed but not rolled out.
 
-`MagicContainers.Update` also covers a shell in the running container (`POST /apps/{id}/exec`) and its environment. If the key leaks, delete it and replace the admin app's secrets too.
+`MagicContainers.Update` (deploy key) also covers a shell in the running container (`POST /apps/{id}/exec`) and its environment, and `MagicContainers.Read` (OpenTofu key) shows the environment. If a key leaks, delete it and replace the admin app's secrets too.
+
+CI's plans run through `infra/terraform/scripts/with-scoped-key.py`, because the provider cannot read databases and zones with DNSSEC with a read-only key by itself, and leave out the image registry (`-exclude`), because reading it needs a key for every container app in the account. A plan on the laptop shows it.
 
 ### `terraform-plan.yml` — PR plan comment
 
@@ -472,6 +476,6 @@ Then point everything at the new app id:
 
 - `infra/terraform/variables.tf`: `admin_container_app_id` default; the plan's data sources must resolve.
 - `infra/terraform/pullzones.tf`: nothing (the origin block is `ignore_changes`), but check the pull zone's origin in the dashboard points at the new endpoint.
-- GitHub secret `BUNNY_DEPLOY_KEY`: the old key only covers the old app id, so create a new one ("Rotating the deploy key"). The same goes for a recreated homepage pull zone, together with `BUNNY_PULL_ZONE_ID`.
+- GitHub secret `BUNNY_DEPLOY_KEY`: the old key only covers the old app id, so create new ones ("Refreshing the scoped keys"). The same goes for a recreated homepage pull zone, together with `BUNNY_PULL_ZONE_ID`.
 - GitHub Actions variable `APP_ID` (used by `deploy.yml`), then run the deploy workflow once.
 - If pull zone `5798594` is gone too: omit `--pull-zone-id`, let bunny create one, then update `bunnynet_dns_record.admin_cname` and re-import the new pull zone.
